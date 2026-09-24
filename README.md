@@ -4,7 +4,7 @@
 
 This repository contains the analysis scripts used to produce the habitat-refugia
 indices reported in the manuscript for the Northern Rivers region of New South Wales,
-Australia (~2.17 Mha of natural vegetation). The workflow is similar to **Figure 1** of the paper:
+Australia (~2.17 Mha of natural vegetation). The workflow mirrors **Figure 1** of the paper:
 
 ```
 Landsat time series (GEE)          NARCLiM 2.0 climate projections
@@ -90,7 +90,7 @@ These are flagged in-line with `# TODO(verify)` comments in the relevant scripts
 
 ## Data & software availability
 
-- Remote sensing: Landsat 7 and 8 Collection 2 Level-2 Surface Reflectance (USGS).
+- Remote sensing: Landsat Collection 2 Level-2 Surface Reflectance (USGS).
 - Climate projections: NARCLiM 2.0 CORDEX-CMIP6 Australasia ensemble, SSP3-7.0, 2080-2100
   (Di Virgilio et al., 2025).
 - Vegetation: NSW plant community types (PCT) and broad vegetation types (BVT).

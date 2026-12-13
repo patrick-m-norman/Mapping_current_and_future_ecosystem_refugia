@@ -149,7 +149,7 @@ def main():
     save_tif(f"{OUT}/NDMIdec_postfire.tif", ndmi_dec, ref)
     save_tif(f"{OUT}/RevLSTdec_postfire.tif", lst_dec_rev, ref)
 
-    # 5. compare to published CHRI ------------------------------------------
+    # 5. compare to full time series CHRI ------------------------------------------
     chri_pub = read_arr(CHRI_PUB).astype(np.float32)   # Byte, 0 = nodata
     vp = np.isfinite(chri_pub) & (chri_pub > 0)
     both = vp & vch
@@ -223,79 +223,4 @@ def main():
     diff = np.where(both, chri - chri_pub, np.nan).astype(np.float32)
     save_tif(f"{OUT}/CHRI_diff_postfire_minus_pub.tif", diff, ref)
 
-    # ---- figures -----------------------------------------------------------
-    # fig 1: histograms
-    fig, ax = plt.subplots(figsize=(7, 4.5))
-    hs = 200000
-    ax.hist(chri_pub[vp].ravel()[rng.choice(vp.sum(), min(hs, vp.sum()), replace=False)],
-            bins=np.arange(1, 22), alpha=0.55, label="published CHRI", color="#2c7fb8", density=True)
-    ax.hist(chri[vch].ravel()[rng.choice(vch.sum(), min(hs, vch.sum()), replace=False)],
-            bins=np.arange(1, 22), alpha=0.55, label="post-fire CHRI (2021-25)", color="#d95f0e", density=True)
-    ax.axvline(18, ls="--", c="k", lw=1); ax.text(18.1, ax.get_ylim()[1]*0.9, "CHRI>=18", fontsize=8)
-    ax.set_xlabel("CHRI"); ax.set_ylabel("density"); ax.legend(); ax.set_title("CHRI distribution: published vs post-Black-Summer")
-    fig.tight_layout(); fig.savefig(f"{OUT}/fig_chri_histograms.png", dpi=150); plt.close(fig)
-
-    # fig 2: difference map (downsampled preview)
-    st = 4
-    fig, ax = plt.subplots(figsize=(7, 8))
-    im = ax.imshow(diff[::st, ::st], cmap="RdBu_r", vmin=-6, vmax=6, origin="upper")
-    ax.set_title("CHRI change: post-fire − published  (red = gain, blue = loss)")
-    fig.colorbar(im, ax=ax, label="Δ CHRI"); fig.tight_layout()
-    fig.savefig(f"{OUT}/fig_chri_difference.png", dpi=140); plt.close(fig)
-
-    # fig 3: CHRI>=18 extent side by side
-    fig, axes = plt.subplots(1, 2, figsize=(11, 7))
-    pub_mask = np.where(vp & (chri_pub >= 18), 1, np.nan)
-    post_mask = np.where(vch & (chri >= 18), 1, np.nan)
-    axes[0].imshow(pub_mask[::st, ::st], cmap="gray", vmin=0, vmax=1, origin="upper")
-    axes[0].set_title(f"published CHRI>=18\n{int((vp&(chri_pub>=18)).sum())*HA_PER_PX:,.0f} ha")
-    axes[1].imshow(post_mask[::st, ::st], cmap="gray", vmin=0, vmax=1, origin="upper")
-    axes[1].set_title(f"post-fire CHRI>=18\n{int((vch&(chri>=18)).sum())*HA_PER_PX:,.0f} ha")
-    for ax_ in axes: ax_.axis("off")
-    fig.tight_layout(); fig.savefig(f"{OUT}/fig_chri18_extent.png", dpi=140); plt.close(fig)
-
-    # ---- summary json + markdown ------------------------------------------
-    summary = dict(
-        pearson_r=float(pr.statistic), spearman_rho=float(sr.statistic),
-        valid_pub=int(vp.sum()), valid_postfire=int(vch.sum()), valid_both=int(both.sum()),
-        area_by_threshold=rows, transition_18=trans,
-        n_pct_with_shift=int(pctdf.shape[0]),
-        median_pct_delta=float(np.median(pctdf.delta)),
-        caveats=["thermal product LST_NoEm — same family as the published BT_NoEmissivity input (pure time-window sensitivity)",
-                 "published clip drops negative (dry) NDMI — replicated",
-                 "2021-23 fires inside index window — map-shift sensitivity, not independent validation"],
-        runtime_s=round(time.time()-t0, 1))
-    json.dump(summary, open(f"{OUT}/a1_summary.json", "w"), indent=2)
-
-    md = []
-    md.append("# A1 — Post-Black-Summer CHRI rebuild (2021–2025) vs published\n")
-    md.append(f"_Generated {time.strftime('%Y-%m-%d %H:%M')} on mac mini; runtime {summary['runtime_s']} s._\n")
-    md.append("## Method\n")
-    md.append("Rebuilt CHRI = NDMIdec + RevLSTdec using **only 2021–2025** after-Black-Summer "
-              "LST_NoEm + NDMI, following the published per-PCT decile recipe exactly "
-              "(347 PCTs; zonal quantiles → findInterval; thermal reversed so cool=high).\n")
-    md.append("## Headline comparison\n")
-    md.append(f"- Spatial agreement on common-valid pixels (n={summary['valid_both']:,}): "
-              f"**Pearson r = {pr.statistic:.3f}**, **Spearman ρ = {sr.statistic:.3f}**.\n")
-    md.append(f"- Valid pixels: published {summary['valid_pub']:,}, post-fire {summary['valid_postfire']:,}.\n")
-    md.append("### CHRI area by threshold (ha)\n")
-    md.append(area.to_markdown(index=False) + "\n")
-    md.append(f"- **CHRI≥18 (headline refugia):** published {trans['refugia_pub_only']+trans['refugia_both']:,} px "
-              f"({(trans['refugia_pub_only']+trans['refugia_both'])*HA_PER_PX:,.0f} ha) → post-fire "
-              f"{trans['refugia_postfire_only']+trans['refugia_both']:,} px "
-              f"({(trans['refugia_postfire_only']+trans['refugia_both'])*HA_PER_PX:,.0f} ha).\n")
-    md.append(f"  - retained as refugia: {trans['refugia_both']:,} px; lost: {trans['refugia_pub_only']:,} px; "
-              f"gained: {trans['refugia_postfire_only']:,} px.\n")
-    md.append("### CHRI class transition (rows = published, cols = post-fire)\n")
-    md.append(tmdf.to_markdown() + "\n")
-    md.append(f"### Per-PCT shift\nMedian per-PCT mean-CHRI change = **{np.median(pctdf.delta):+.3f}** "
-              f"across {pctdf.shape[0]} PCTs (see `per_pct_chri_shift.csv`).\n")
-    md.append("## Caveats (state in response letter)\n")
-    for c in summary["caveats"]:
-        md.append(f"- {c}")
-    md.append("")
-    open(f"{OUT}/A1_postfire_chri_summary.md", "w").write("\n".join(md))
-    log(f"DONE in {time.time()-t0:.0f}s. Outputs in {OUT}")
-
-if __name__ == "__main__":
-    main()
+    #

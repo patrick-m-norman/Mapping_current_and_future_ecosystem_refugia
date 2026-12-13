@@ -1,6 +1,6 @@
 # Climate Refugia for Biodiversity and Adaptation Options — Analysis Scripts
 
-**Paper:** Norman, P., Mackey, B., Bhatt, T., and Taygfeld, P. *Climate refugia for biodiversity and adaptation options: a case study in eastern Australia.* Climate Risk Management (in review).
+**Paper:** Norman, P., Mackey, B., Bhatt, T., and Taygfeld, P. *Climate refugia for biodiversity and adaptation options: a case study in eastern Australia.* Biological Conservation (in review).
 
 This repository contains the analysis scripts used to produce the habitat-refugia
 indices reported in the manuscript for the Northern Rivers region of New South Wales,
